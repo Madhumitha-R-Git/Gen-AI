@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Summarizer</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 40px 20px;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 860px;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        overflow: hidden;
+      }
+
+      .header {
+        background: #667eea;
+        color: white;
+        padding: 20px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .header h1 { font-size: 22px; }
+
+      .header a {
+        color: rgba(255,255,255,0.85);
+        font-size: 14px;
+        text-decoration: none;
+      }
+
+      .header a:hover { color: white; }
+
+      .body { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+      label { font-size: 14px; font-weight: 600; color: #444; display: block; margin-bottom: 6px; }
+
+      textarea {
+        width: 100%;
+        height: 220px;
+        padding: 14px;
+        border: 2px solid #e0e0e0;
+        border-radius: 10px;
+        font-size: 14px;
+        font-family: inherit;
+        resize: vertical;
+        outline: none;
+        transition: border-color 0.3s;
+        line-height: 1.6;
+      }
+
+      textarea:focus { border-color: #667eea; }
+
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .style-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+      .style-btn {
+        padding: 8px 18px;
+        border: 2px solid #e0e0e0;
+        border-radius: 20px;
+        background: white;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.2s;
+        color: #555;
+      }
+
+      .style-btn.active {
+        background: #667eea;
+        border-color: #667eea;
+        color: white;
+        font-weight: 600;
+      }
+
+      .style-btn:hover:not(.active) { border-color: #667eea; color: #667eea; }
+
+      #summarizeBtn {
+        margin-left: auto;
+        padding: 10px 28px;
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        font-size: 15px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+
+      #summarizeBtn:hover { background: #5568d3; }
+      #summarizeBtn:disabled { background: #ccc; cursor: not-allowed; }
+
+      .result-box {
+        display: none;
+        background: #f8f8ff;
+        border: 2px solid #667eea;
+        border-radius: 10px;
+        padding: 18px;
+      }
+
+      .result-box .result-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .result-box .result-label {
+        font-size: 13px;
+        font-weight: 700;
+        color: #667eea;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      #copyBtn {
+        font-size: 12px;
+        padding: 4px 12px;
+        border: 1px solid #667eea;
+        border-radius: 12px;
+        background: white;
+        color: #667eea;
+        cursor: pointer;
+      }
+
+      #copyBtn:hover { background: #667eea; color: white; }
+
+      #summaryOutput {
+        font-size: 15px;
+        line-height: 1.7;
+        color: #333;
+        white-space: pre-wrap;
+      }
+
+      .loading { display: none; text-align: center; color: #888; font-size: 14px; }
+
+      .error { display: none; color: #c0392b; background: #fdf0ef; border: 1px solid #e74c3c; border-radius: 8px; padding: 12px; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Text Summarizer</h1>
+        <a href="/">Chatbot</a>
+      </div>
+
+      <div class="body">
+        <div>
+          <label for="textInput">Paste your text</label>
+          <textarea id="textInput" placeholder="Paste an article, document, or any long text here..."></textarea>
+        </div>
+
+        <div class="controls">
+          <div class="style-group">
+            <button class="style-btn active" data-style="paragraph">Paragraph</button>
+            <button class="style-btn" data-style="bullets">Bullet Points</button>
+            <button class="style-btn" data-style="one-liner">One-liner</button>
+          </div>
+          <button id="summarizeBtn">Summarize</button>
+        </div>
+
+        <div class="loading" id="loading">Summarizing...</div>
+        <div class="error" id="errorBox"></div>
+
+        <div class="result-box" id="resultBox">
+          <div class="result-header">
+            <span class="result-label">Summary</span>
+            <button id="copyBtn" onclick="copySummary()">Copy</button>
+          </div>
+          <div id="summaryOutput"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let selectedStyle = 'paragraph';
+
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedStyle = btn.dataset.style;
+        });
+      });
+
+      document.getElementById('summarizeBtn').addEventListener('click', async () => {
+        const text = document.getElementById('textInput').value.trim();
+        const btn = document.getElementById('summarizeBtn');
+        const loading = document.getElementById('loading');
+        const errorBox = document.getElementById('errorBox');
+        const resultBox = document.getElementById('resultBox');
+        const summaryOutput = document.getElementById('summaryOutput');
+
+        if (!text) { showError('Please paste some text first.'); return; }
+
+        btn.disabled = true;
+        loading.style.display = 'block';
+        errorBox.style.display = 'none';
+        resultBox.style.display = 'none';
+
+        try {
+          const res = await fetch('/summarize/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, style: selectedStyle }),
+          });
+
+          const data = await res.json();
+
+          if (data.success) {
+            summaryOutput.textContent = data.summary;
+            resultBox.style.display = 'block';
+          } else {
+            showError(data.error || 'Something went wrong.');
+          }
+        } catch (e) {
+          showError('Could not connect to the server.');
+        } finally {
+          btn.disabled = false;
+          loading.style.display = 'none';
+        }
+      });
+
+      function showError(msg) {
+        const errorBox = document.getElementById('errorBox');
+        errorBox.textContent = msg;
+        errorBox.style.display = 'block';
+      }
+
+      function copySummary() {
+        const text = document.getElementById('summaryOutput').textContent;
+        navigator.clipboard.writeText(text).then(() => {
+          const btn = document.getElementById('copyBtn');
+          btn.textContent = 'Copied!';
+          setTimeout(() => btn.textContent = 'Copy', 2000);
+        });
+      }
+    </script>
+  </body>
+</html>
